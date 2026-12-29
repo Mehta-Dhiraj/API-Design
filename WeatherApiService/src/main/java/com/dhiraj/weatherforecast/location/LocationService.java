@@ -1,54 +1,50 @@
 package com.dhiraj.weatherforecast.location;
 
 import com.dhiraj.weatherapicommon.Location;
+import com.dhiraj.weatherforecast.AbstractLocationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 @Service
-public class LocationService {
+@Transactional
+public class LocationService extends AbstractLocationService {
 
-    private final LocationRepository locationRepository;
-
-    public LocationService(LocationRepository locationRepository) {
-        this.locationRepository = locationRepository;
+    public LocationService(LocationRepository repo) {
+        super();
+        this.repo = repo;
     }
 
     public Location save(Location location) {
-        return locationRepository.save(location);
+        return repo.save(location);
     }
 
     public List<Location> list() {
-        return locationRepository.findUnTrashed();
+        return repo.findUnTrashed();
     }
 
-    public Location get(String code) throws LocationNotFoundException {
-        Location location = locationRepository.findByCode(code);
+    public Location update(Location locationInRequest) throws LocationNotFoundException {
+        String code = locationInRequest.getCode();
+
+        Location locationInDB = repo.findByCode(code);
+
+        if (locationInDB == null) {
+            throw new LocationNotFoundException(code);
+        }
+
+        locationInDB.copyFieldsFrom(locationInRequest);
+
+        return repo.save(locationInDB);
+    }
+
+    public void delete(String code) throws LocationNotFoundException {
+        Location location = repo.findByCode(code);
+
         if (location == null) {
             throw new LocationNotFoundException(code);
         }
 
-        return location;
-    }
-
-    public Location update(Location locationRequest) throws LocationNotFoundException {
-        String code = locationRequest.getCode();
-        Location locationInDB = get(code);
-
-        locationInDB.setCityName(locationRequest.getCityName());
-        locationInDB.setRegionName(locationRequest.getRegionName());
-        locationInDB.setCountryName(locationRequest.getCountryName());
-        locationInDB.setCountryCode(locationRequest.getCountryCode());
-        locationInDB.setEnabled(locationRequest.isEnabled());
-
-        return locationRepository.save(locationInDB);
-
-    }
-
-    @Transactional
-    public void delete(String code) throws LocationNotFoundException {
-        get(code);
-        locationRepository.trashByCode(code);
+        repo.trashByCode(code);
     }
 }
